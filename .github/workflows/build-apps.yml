@@ -1,35 +1,4 @@
-name: Build Windows EXE and Android APK
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Build Windows installer (.exe)
-        run: npm run build:win
-
-      - name: Upload Windows EXE artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-exe-build
-          path: dist-win/*.exe
-
-  build-android:
+build-android:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -41,15 +10,14 @@ jobs:
           node-version: 20
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Install dependencies & initialize Capacitor Android
+      - name: Install dependencies & sync Capacitor Android
         run: |
           npm install
-          npx cap init "YT Story Director" "com.trollinternational.ytstorydirector" --web-dir www || true
           npx cap add android
           npx cap sync android
 
