@@ -1,0 +1,33 @@
+{
+  "name": "yt-story-director",
+  "version": "1.0.0",
+  "description": "AI & Beat-Sync Story Director Studio for Android and Windows",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win --x64",
+    "cap:add:android": "npx cap add android",
+    "cap:sync": "npx cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.trollinternational.ytstorydirector",
+    "productName": "YT Story Director",
+    "directories": {
+      "output": "dist-win"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "www/**/*"
+    ]
+  }
+}
