@@ -2,10 +2,11 @@
   "name": "yt-story-director",
   "version": "1.0.0",
   "description": "AI & Beat-Sync Story Director Studio for Android and Windows",
+  "author": "TROLL INTERNATIONAL",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-   "build:win": "electron-builder --win --x64 --publish never",
+    "build:win": "electron-builder --win --x64 --publish never",
     "cap:add:android": "npx cap add android",
     "cap:sync": "npx cap sync android"
   },
