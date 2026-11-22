@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT Story Director — Beat-Sync Studio</title>
+  <style>
+    :root {
+      --bg: #090c11;
+      --panel: #111620;
+      --panel-2: #18202e;
+      --line: #253044;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --amber: #f59e0b;
+      --cyan: #06b6d4;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      font-size: 0.72rem;
+      background: rgba(6, 182, 212, 0.15);
+      color: #67e8f9;
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 295px 1fr 325px;
+      gap: 12px;
+      padding: 12px;
+      flex: 1;
+    }
+    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+    .col {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .col-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+      margin: 0;
+    }
+    input, textarea, select {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.84rem;
+    }
+    textarea { resize: vertical; min-height: 70px; }
+    button {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-weight: 600;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    button.red { background: var(--red); }
+    button.purple { background: var(--purple); }
+    button.amber { background: var(--amber); color: #090c11; }
+    button.cyan { background: var(--cyan); color: #090c11; }
+    button.green { background: var(--green); color: #090c11; }
+    button.ghost { background: var(--panel-2); border: 1px solid var(--line); }
+
+    .cast-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      max-height: 175px;
+      overflow-y: auto;
+    }
+    .actor-card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px;
+      font-size: 0.74rem;
+    }
+    .actor-head { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+    .actor-head img {
+      width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
+      border: 1px solid #475569; flex-shrink: 0;
+    }
+    .actor-type { color: #67e8f9; font-size: 0.68rem; display: block; }
+    .actor-src { color: var(--muted); font-size: 0.65rem; }
+
+    .stage-wrap {
+      position: relative;
+      background: #070a0f;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+    }
+    .stage-wrap.ratio-9-16 {
+      aspect-ratio: 9 / 16;
+      max-width: 285px;
+      margin-inline: auto;
+      width: 100%;
+    }
+    #fxCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .beat-bar {
+      height: 6px;
+      background: var(--panel-2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+    .beat-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--amber), var(--red));
+      transition: width 0.06s linear;
+    }
+
+    .inspector-scroll { display: flex; flex-direction: column; gap: 6px; max-height: 455px; overflow-y: auto; }
+    .kv {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.78rem;
+    }
+    .kv small { display: block; color: var(--muted); font-size: 0.68rem; margin-bottom: 2px; }
+
+    .bottom-dock {
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .timeline { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+    .clip-block {
+      min-width: 170px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 8px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .clip-block.active { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+    .clip-block strong { font-size: 0.78rem; display: block; }
+    .clip-block span { font-size: 0.69rem; color: var(--muted); display: block; }
+    .trans-tag { font-size: 0.69rem; color: #67e8f9; padding: 0 4px; }
+    .prompt-bar { display: flex; gap: 8px; }
+    .prompt-bar input { margin: 0; }
+    .toast { font-size: 0.76rem; color: #86efac; min-height: 18px; }
+    .hidden-media { display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      🎬 YT Story Director
+      <span class="badge">Beat-Sync FX + Resolve/Blender + Cloud</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <select id="ratioSelect" onchange="updateRatio(); saveState();" style="width:auto;padding:6px 10px;">
+        <option value="16:9">16:9 YouTube</option>
+        <option value="9:16">9:16 Shorts</option>
+      </select>
+      <select id="inferenceMode" onchange="setSceneMode()" style="width:auto;padding:6px 10px;">
+        <option value="fast">Mode: Fast (Draft)</option>
+        <option value="standard" selected>Mode: Standard (Cinema)</option>
+        <option value="batch">Mode: Batch (High-Value)</option>
+      </select>
+      <select id="cloudTarget" onchange="saveState();" style="width:auto;padding:6px 10px;">
+        <option value="JSON2Video (Free Tier API)">Target: JSON2Video</option>
+        <option value="Shotstack Sandbox">Target: Shotstack</option>
+        <option value="Google AI Studio / Veo">Target: Veo / AI Studio</option>
+        <option value="Kling / CapCut Free Flow">Target: Kling / CapCut</option>
+      </select>
+      <button class="ghost" onclick="copyCloudPayload()">Copy Cloud Payload</button>
+      <button class="ghost" onclick="copyJsonBlueprint()">Copy Blueprint JSON</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left: Cast, Media & Story -->
+    <section class="col">
+      <p class="col-title">1. Cast, Media & Story</p>
+      <input id="actorName" type="text" placeholder="Character name (optional)" />
+      <input id="actorRole" type="text" placeholder="Archetype (e.g. Detective, Hacker)" />
+      <input id="actorPhoto" type="file" accept="image/*" onchange="addUploadedCharacter(event)" />
+      <button class="purple" onclick="autoGenerateExtraCharacters()">+ Auto-Create Diverse Characters</button>
+      <div class="cast-grid" id="castGrid"></div>
+
+      <label style="font-size:0.74rem;color:var(--muted);">Scene Image / Video Clip</label>
+      <input id="sceneMediaInput" type="file" accept="image/*,video/*" onchange="attachSceneMedia(event)" />
+
+      <label style="font-size:0.74rem;color:var(--muted);">Music Track for Beat Sync (.mp3/.wav/.ogg)</label>
+      <input id="musicFileInput" type="file" accept="audio/*" onchange="loadMusicTrack(event)" />
+
+      <label style="font-size:0.74rem;color:var(--muted);">Story Script</label>
+      <textarea id="storyInput" oninput="saveState()">Aarav scans the holographic grid while Meera tracks the signal. Suddenly Vikram enters through the mist and warns them. Later at sunrise, Maya and Dev race across the bridge.</textarea>
+      <button class="red" onclick="parseStory()">Parse Story & Auto-Cast</button>
+    </section>
+
+    <!-- Center: Beat-Synced Stage -->
+    <section class="col">
+      <p class="col-title">2. Beat-Synced Monitor</p>
+      <div class="stage-wrap" id="stageWrap">
+        <canvas id="fxCanvas" width="960" height="540"></canvas>
+      </div>
+      <div class="beat-bar" title="Live Beat / Bass Energy">
+        <div class="beat-fill" id="beatFill"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="cyan" onclick="toggleBeatPreview()" id="playBtn">▶ Play Beat-Sync</button>
+        <button class="amber" onclick="toggleCanvasRecord()" id="recBtn">● Record Stream</button>
+        <button class="green" onclick="copyScenePrompt()">Copy Scene Render Prompt</button>
+      </div>
+      <div class="toast" id="statusToast"></div>
+      <audio id="musicPlayer" class="hidden-media" crossorigin="anonymous"></audio>
+      <video id="sceneVideoEl" class="hidden-media" muted playsinline loop></video>
+    </section>
+
+    <!-- Right: Inspector -->
+    <section class="col">
+      <p class="col-title">3. Edit, 3D/FX & Cloud Inspector</p>
+      <div class="inspector-scroll">
+        <div class="kv"><small>Cast & Archetypes</small><span id="inspCast"></span></div>
+        <div class="kv"><small>Cut / Pacing / Transition</small><span id="inspCut"></span></div>
+        <div class="kv"><small>Color Grade & Nodes</small><span id="inspColor"></span></div>
+        <div class="kv"><small>3D Camera, Lighting & Fusion FX</small><span id="inspFusion"></span></div>
+        <div class="kv"><small>Fairlight Audio & Beat-Sync FX</small><span id="inspFairlight"></span></div>
+        <div class="kv"><small>Routing Mode & Free-Tier Target</small><span id="inspCloud"></span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bottom-dock">
+    <div class="timeline" id="timeline"></div>
+    <div class="prompt-bar">
+      <input id="promptInput" type="text" placeholder="Tip: 'all scenes punchy bass zoom', 'scenes 1-2 warm golden grade', or edit active scene..." />
+      <button class="amber" onclick="applyPrompt()">Apply Prompt</button>
+    </div>
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'yt_story_director_beatsync_v1';
+    const ARCHETYPES = [
+      { type: 'Lead Investigator', bg: '#1e3a8a', vibe: 'Sharp jacket, focused presence' },
+      { type: 'Tech Specialist', bg: '#164e63', vibe: 'Tactical urban gear, analytical' },
+      { type: 'Mysterious Insider', bg: '#4c1d95', vibe: 'Dark coat, dramatic rim light' },
+      { type: 'Street Scout / Runner', bg: '#7c2d12', vibe: 'Agile outfit, high-speed motion' },
+      { type: 'Elder Mentor', bg: '#14532d', vibe: 'Seasoned look, steady authority' },
+      { type: 'Rival / Wildcard', bg: '#7f1d1d', vibe: 'Bold styling, high contrast' }
+    ];
+    const FALLBACK_NAMES = ['Aarav', 'Meera', 'Vikram', 'Maya', 'Dev', 'Tara', 'Rohan', 'Nisha'];
+
+    let cast = [];
+    let scenes = [];
+    let activeIdx = 0;
+
+    let isPlaying = false;
+    let rafId = null;
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+    let beatPulse = 0;
+    let prevBass = 0;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    const sceneImgCache = {};
+
+    function notify(msg) {
+      const el = document.getElementById('statusToast');
+      el.textContent = msg;
+      clearTimeout(notify._t);
+      notify._t = setTimeout(() => { el.textContent = ''; }, 3600);
+    }
+
+    function makeAvatar(name, bg) {
+      const ch = encodeURIComponent(name.charAt(0).toUpperCase() || 'C');
+      return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect width='96' height='96' rx='48' fill='${encodeURIComponent(bg)}'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23f8fafc' font-family='sans-serif' font-size='38' font-weight='bold'%3E${ch}%3C/text%3E%3C/svg%3E`;
+    }
+
+    function createAutoCharacter(name, customType = null) {
+      const arch = ARCHETYPES[cast.length % ARCHETYPES.length];
+      return {
+        name,
+        type: customType || arch.type,
+        vibe: arch.vibe,
+        source: 'AI Auto-Generated',
+        img: makeAvatar(name, arch.bg)
+      };
+    }
+
+    function addUploadedCharacter(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const name = document.getElementById('actorName').value.trim() || `Cast ${cast.length + 1}`;
+      const type = document.getElementById('actorRole').value.trim() || 'Uploaded Actor';
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const idx = cast.findIndex(c => c.name.toLowerCase() === name.toLowerCase());
+        const member = { name, type, vibe: 'Custom photo reference', source: 'Uploaded Image', img: ev.target.result };
+        if (idx >= 0) cast[idx] = member;
+        else cast.push(member);
+        document.getElementById('actorName').value = '';
+        document.getElementById('actorRole').value = '';
+        e.target.value = '';
+        renderCast();
+        saveState();
+        notify(`Added character ${name} (${member.source}).`);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function autoGenerateExtraCharacters() {
+      let added = 0;
+      for (const n of FALLBACK_NAMES) {
+        if (!cast.some(c => c.name.toLowerCase() === n.toLowerCase())) {
+          cast.push(createAutoCharacter(n));
+          if (++added >= 3) break;
+        }
+      }
+      renderCast();
+      saveState();
+      notify(`Auto-created ${added} diverse characters.`);
+    }
+
+    function ensureStoryCharacters(story) {
+      const stop = new Set(['A','An','The','Suddenly','Later','Next','Morning','Night','Midnight','Sunrise','Meanwhile','Inside','Outside','After','Before','When','Where','But','And','Or','If','Then','At','In','On','To','From']);
+      const names = [...new Set((story.match(/\b[A-Z][a-z]{2,}\b/g) || []).filter(w => !stop.has(w)))];
+      names.forEach(n => {
+        if (!cast.some(c => c.name.toLowerCase() === n.toLowerCase())) cast.push(createAutoCharacter(n));
+      });
+      if (!cast.length) {
+        for (let i = 0; i < 3; i++) cast.push(createAutoCharacter(FALLBACK_NAMES[i]));
+      }
+      renderCast();
+    }
+
+    function renderCast() {
+      document.getElementById('castGrid').innerHTML = cast.map(c => `
+        <div class="actor-card">
+          <div class="actor-head">
+            <img src="${c.img}" alt="${c.name}" />
+            <div><strong>${c.name}</strong><span class="actor-type">${c.type}</span></div>
+          </div>
+          <div class="actor-src">${c.source}</div>
+        </div>
+      `).join('');
+    }
+
+    function attachSceneMedia(e) {
+      const file = e.target.files[0];
+      if (!file || !scenes.length) return;
+      const url = URL.createObjectURL(file);
+      const isVid = file.type.startsWith('video/');
+      scenes[activeIdx].mediaUrl = url;
+      scenes[activeIdx].mediaType = isVid ? 'video' : 'image';
+      scenes[activeIdx].mediaName = file.name;
+      if (!isVid) {
+        const im = new Image();
+        im.src = url;
+        sceneImgCache[url] = im;
+      }
+      syncActiveVideoSource();
+      renderAll();
+      notify(`Attached ${isVid ? 'video' : 'image'} "${file.name}" to Scene ${scenes[activeIdx].num}.`);
+    }
+
+    function syncActiveVideoSource() {
+      const vid = document.getElementById('sceneVideoEl');
+      const s = scenes[activeIdx];
+      if (s && s.mediaType === 'video' && s.mediaUrl) {
+        if (vid.src !== s.mediaUrl) vid.src = s.mediaUrl;
+        if (isPlaying) vid.play().catch(() => {});
+      } else {
+        vid.pause();
+      }
+    }
+
+    function loadMusicTrack(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const audio = document.getElementById('musicPlayer');
+      audio.src = URL.createObjectURL(file);
+      setupAudioAnalyser();
+      notify(`Loaded music track "${file.name}" for beat sync.`);
+    }
+
+    function setupAudioAnalyser() {
+      const audio = document.getElementById('musicPlayer');
+      if (!audio.src) return;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.72;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        const src = audioCtx.createMediaElementSource(audio);
+        src.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function inferScenePack(text, i) {
+      const t = text.toLowerCase();
+      let transition = i === 0 ? 'Fade In' : 'Hard Cut';
+      let duration = '5s';
+      let colorNode = 'Rec.709 Base -> Balanced Contrast';
+      let fusionNode = '35mm Dolly + f/2.8 DOF + Beat Zoom';
+      let fairlightMix = 'Beat-Sync Bass/Kick FX + MX-1 Bed';
+      let beatFx = 'pulse-zoom';
+      const defaultMode = document.getElementById('inferenceMode').value;
+
+      if (/next morning|later|meanwhile|sunrise/.test(t)) {
+        transition = 'Cross Dissolve';
+        colorNode = 'Warm Golden Print -> Soft Roll-Off';
+        fusionNode = 'Sun Key + Wide Parallax + Golden Pulse';
+        beatFx = 'glow-bloom';
+      } else if (/suddenly|warns|shock/.test(t)) {
+        transition = 'Whip Cut';
+        duration = '3s';
+        colorNode = 'Split Tone -> Power Window Flash';
+        fusionNode = '28mm Push-In + Bass Shake + Rim Glow';
+        fairlightMix = 'Beat-Sync Impact Shake + Ducked Bed';
+        beatFx = 'bass-shake';
+      }
+
+      if (/mist|fog|night|dark|holographic|grid/.test(t)) {
+        colorNode = 'Teal Shadow / Amber Highlight -> Neon Flare';
+        fusionNode = 'Volumetric Mist + 3D Depth + Beat Flash';
+      }
+      if (/race|run|bridge/.test(t)) {
+        duration = '4s';
+        fusionNode = '3D Tracking Rig + Beat Zoom Kick';
+        beatFx = 'pulse-zoom';
+      }
+
+      return {
+        mode: defaultMode,
+        transition,
+        duration,
+        colorNode,
+        fusionNode,
+        fairlightMix,
+        beatFx,
+        mediaUrl: null,
+        mediaType: null,
+        mediaName: null
+      };
+    }
+
+    function parseStory() {
+      const raw = document.getElementById('storyInput').value.trim();
+      if (!raw) return;
+      ensureStoryCharacters(raw);
+      const lines = raw.split(/[.!?]+/).map(s => s.trim()).filter(Boolean);
+      scenes = lines.map((text, i) => {
+        const matched = cast.filter(a => text.toLowerCase().includes(a.name.toLowerCase()));
+        const sceneCast = matched.length ? matched : [cast[i % cast.length]];
+        return { num: i + 1, text, sceneCast, ...inferScenePack(text, i) };
+      });
+      activeIdx = 0;
+      renderAll();
+      saveState();
+      notify(`Generated ${scenes.length} scenes with ${cast.length} cast members.`);
+    }
+
+    function setSceneMode() {
+      if (!scenes.length) return;
+      scenes[activeIdx].mode = document.getElementById('inferenceMode').value;
+      renderAll();
+      saveState();
+    }
+
+    function resolveTargetSceneIndices(ql) {
+      if (/\b(all scenes|entire story|whole story|whole video|every scene|all clips)\b/.test(ql)) {
+        return scenes.map((_, idx) => idx);
+      }
+      const rangeMatch = ql.match(/\bscenes?\s*(\d+)\s*(?:to|-|through)\s*(\d+)\b/);
+      if (rangeMatch) {
+        const start = Math.max(0, parseInt(rangeMatch[1], 10) - 1);
+        const end = Math.min(scenes.length - 1, parseInt(rangeMatch[2], 10) - 1);
+        if (start <= end) {
+          const arr = [];
+          for (let i = start; i <= end; i++) arr.push(i);
+          return arr;
+        }
+      }
+      const singleMatch = ql.match(/\bscene\s*(\d+)\b/);
+      if (singleMatch) {
+        const idx = parseInt(singleMatch[1], 10) - 1;
+        if (idx >= 0 && idx < scenes.length) return [idx];
+      }
+      return [activeIdx];
+    }
+
+    function applyPrompt() {
+      if (!scenes.length) return;
+      const q = document.getElementById('promptInput').value.trim();
+      if (!q) return;
+      const ql = q.toLowerCase();
+      const targetIndices = resolveTargetSceneIndices(ql);
+      const secMatch = ql.match(/(\d+)\s*(s|sec|seconds?)/);
+
+      targetIndices.forEach((idx) => {
+        const s = scenes[idx];
+        s.sceneCast.forEach(c => {
+          if (ql.includes(c.name.toLowerCase())) c.type = q;
+        });
+        if (secMatch) s.duration = `${secMatch[1]}s`;
+        if (/\bfast\s*mode\b|\bdraft\b/.test(ql)) s.mode = 'fast';
+        else if (/\bbatch\s*mode\b|\bbatch\b/.test(ql)) s.mode = 'batch';
+        else if (/\bstandard\s*mode\b|\bcinema\s*mode\b/.test(ql)) s.mode = 'standard';
+
+        if (/shake|impact|kick|bass/.test(ql)) s.beatFx = 'bass-shake';
+        else if (/glow|bloom|neon|flare/.test(ql)) s.beatFx = 'glow-bloom';
+        else if (/zoom|pulse|beat/.test(ql)) s.beatFx = 'pulse-zoom';
+
+        if (/dissolve|fade|cut|j-cut|l-cut|transition|whip/.test(ql)) s.transition = q;
+        if (/color|node|grade|lut|teal|warm|golden|contrast|window|mask|log|709/.test(ql)) {
+          s.colorNode = `${s.colorNode} + ${q}`;
+        }
+        if (/fusion|3d|camera|orbit|dolly|crane|lens|fov|depth|fog|glow|vfx|composite|blender/.test(ql)) {
+          s.fusionNode = `${s.fusionNode} + ${q}`;
+        }
+        if (/fairlight|audio|sfx|sound|music|bgm|eq|compressor|limiter|duck|lufs|voice|beat/.test(ql)) {
+          s.fairlightMix = `${s.fairlightMix} + ${q}`;
+        }
+      });
+
+      document.getElementById('promptInput').value = '';
+      renderCast();
+      renderAll();
+      saveState();
+      const scopeLabel = targetIndices.length > 1
+        ? `${targetIndices.length} scenes (S${targetIndices.map(i => i + 1).join(', S')})`
+        : `Scene ${targetIndices[0] + 1}`;
+      notify(`Applied prompt to ${scopeLabel}.`);
+    }
+
+    function computeBeatEnergy(nowSec) {
+      if (analyser && freqData && !document.getElementById('musicPlayer').paused) {
+        analyser.getByteFrequencyData(freqData);
+        let bassSum = 0;
+        const bassBins = Math.min(12, freqData.length);
+        for (let i = 0; i < bassBins; i++) bassSum += freqData[i];
+        const bassNorm = bassSum / (bassBins * 255);
+        const delta = bassNorm - prevBass;
+        prevBass = bassNorm;
+        if (delta > 0.06 || bassNorm > 0.68) {
+          beatPulse = Math.min(1, Math.max(beatPulse, bassNorm * 1.15));
+        } else {
+          beatPulse = Math.max(0, beatPulse - 0.055);
+        }
+        return { energy: bassNorm, pulse: beatPulse };
+      }
+      // Fallback rhythmic pulse (~120 BPM) when no external audio file is playing
+      const beatPhase = (nowSec * 2) % 1;
+      const pulse = isPlaying ? Math.pow(1 - beatPhase, 3) * 0.78 : 0;
+      return { energy: pulse * 0.75, pulse };
+    }
+
+    function drawStageFrame(nowMs) {
+      const canvas = document.getElementById('fxCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const nowSec = nowMs / 1000;
+      const s = scenes[activeIdx] || { num: 1, text: '', sceneCast: [], duration: '5s', transition: 'Fade In', beatFx: 'pulse-zoom' };
+      const { energy, pulse } = computeBeatEnergy(nowSec);
+
+      document.getElementById('beatFill').style.width = `${Math.round(Math.min(100, (energy * 0.6 + pulse * 0.5) * 100))}%`;
+
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+
+      // Background gradient + optional uploaded image/video
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#0f172a');
+      grad.addColorStop(0.55, '#111827');
+      grad.addColorStop(1, '#06090f');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      const shakeX = s.beatFx === 'bass-shake' ? (Math.sin(nowMs * 0.08) * pulse * 14) : 0;
+      const shakeY = s.beatFx === 'bass-shake' ? (Math.cos(nowMs * 0.09) * pulse * 10) : 0;
+      const zoomScale = 1 + (s.beatFx === 'pulse-zoom' ? pulse * 0.065 : pulse * 0.025);
+
+      ctx.translate(w / 2 + shakeX, h / 2 + shakeY);
+      ctx.scale(zoomScale, zoomScale);
+      ctx.translate(-w / 2, -h / 2);
+
+      if (s.mediaType === 'video') {
+        const vid = document.getElementById('sceneVideoEl');
+        if (vid.readyState >= 2) {
+          ctx.drawImage(vid, 0, 0, w, h);
+        }
+      } else if (s.mediaType === 'image' && s.mediaUrl && sceneImgCache[s.mediaUrl] && sceneImgCache[s.mediaUrl].complete) {
+        ctx.drawImage(sceneImgCache[s.mediaUrl], 0, 0, w, h);
+      }
+
+      // Beat-reactive aura / glow ring
+      const auraR = 95 + pulse * 85;
+      const aura = ctx.createRadialGradient(w / 2, h * 0.42, 10, w / 2, h * 0.42, auraR);
+      aura.addColorStop(0, `rgba(6, 182, 212, ${0.14 + pulse * 0.34})`);
+      aura.addColorStop(0.6, `rgba(245, 158, 11, ${0.06 + pulse * 0.2})`);
+      aura.addColorStop(1, 'rgba(6, 182, 212, 0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, w, h);
+
+      // Top HUD inside frame
+      ctx.fillStyle = 'rgba(9, 12, 17, 0.72)';
+      ctx.fillRect(18, 16, w - 36, 34);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.fillText(`SCENE ${String(s.num).padStart(2, '0')}  •  ${s.duration}  •  ${s.transition}`, 30, 38);
+      ctx.fillStyle = '#67e8f9';
+      ctx.textAlign = 'right';
+      ctx.fillText(`BEAT FX: ${s.beatFx.toUpperCase()} (${Math.round(pulse * 100)}%)`, w - 30, 38);
+      ctx.textAlign = 'left';
+
+      // Cast badges in center
+      const members = s.sceneCast || [];
+      const spacing = 135;
+      const startX = w / 2 - ((members.length - 1) * spacing) / 2;
+      members.forEach((m, idx) => {
+        const cx = startX + idx * spacing;
+        const cy = h * 0.44 - pulse * 10;
+        const r = 36 + pulse * 6;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 3, 0, Math.PI * 2);
+        ctx.strokeStyle = pulse > 0.35 ? '#f59e0b' : '#06b6d4';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 26px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText((m.name || 'C').charAt(0).toUpperCase(), cx, cy);
+        ctx.restore();
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = '600 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(m.name, cx, cy + r + 18);
+      });
+
+      // Bottom caption bar
+      ctx.fillStyle = 'rgba(9, 12, 17, 0.84)';
+      ctx.fillRect(18, h - 78, w - 36, 58);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '15px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText((s.text || '').slice(0, 108), 32, h - 43);
+
+      // Flash overlay on strong beat
+      if (pulse > 0.45 && s.beatFx === 'glow-bloom') {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(pulse - 0.45) * 0.22})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      ctx.restore();
+    }
+
+    function loopFrame(nowMs) {
+      drawStageFrame(nowMs);
+      if (isPlaying) {
+        rafId = requestAnimationFrame(loopFrame);
+      }
+    }
+
+    function toggleBeatPreview() {
+      const btn = document.getElementById('playBtn');
+      const audio = document.getElementById('musicPlayer');
+      if (!isPlaying) {
+        isPlaying = true;
+        btn.textContent = '⏸ Pause Beat-Sync';
+        if (audio.src) {
+          setupAudioAnalyser();
+          audio.play().catch(() => {});
+        }
+        syncActiveVideoSource();
+        rafId = requestAnimationFrame(loopFrame);
+      } else {
+        isPlaying = false;
+        btn.textContent = '▶ Play Beat-Sync';
+        if (audio.src) audio.pause();
+        document.getElementById('sceneVideoEl').pause();
+        if (rafId) cancelAnimationFrame(rafId);
+        drawStageFrame(performance.now());
+      }
+    }
+
+    function toggleCanvasRecord() {
+      const recBtn = document.getElementById('recBtn');
+      const canvas = document.getElementById('fxCanvas');
+      if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+          notify('Canvas recording is not supported in this browser/WebView.');
+          return;
+        }
+        const stream = canvas.captureStream(24);
+        recordedChunks = [];
+        try {
+          mediaRecorder = new MediaRecorder(stream);
+        } catch (_) {
+          notify('MediaRecorder could not initialize on this device.');
+          return;
+        }
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+        };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `yt-story-beatsync-scene-${scenes[activeIdx]?.num || 1}.webm`;
+          a.click();
+          notify('Saved recorded preview clip.');
+        };
+        if (!isPlaying) toggleBeatPreview();
+        mediaRecorder.start();
+        recBtn.textContent = '⏹ Stop & Save Clip';
+        notify('Recording beat-synced canvas stream...');
+      } else {
+        mediaRecorder.stop();
+        recBtn.textContent = '● Record Stream';
+      }
+    }
+
+    function renderAll() {
+      if (!scenes.length) return;
+      const s = scenes[activeIdx];
+      const cloudTarget = document.getElementById('cloudTarget').value;
+      document.getElementById('inferenceMode').value = s.mode || 'standard';
+
+      document.getElementById('inspCast').textContent = s.sceneCast.map(c => `${c.name} [${c.type}]`).join(', ');
+      document.getElementById('inspCut').textContent = `${s.duration} • In: ${s.transition}`;
+      document.getElementById('inspColor').textContent = s.colorNode;
+      document.getElementById('inspFusion').textContent = s.fusionNode;
+      document.getElementById('inspFairlight').textContent = `${s.fairlightMix} | FX: ${s.beatFx}`;
+      document.getElementById('inspCloud').textContent = `${s.mode.toUpperCase()} tier -> ${cloudTarget}`;
+
+      document.getElementById('timeline').innerHTML = scenes.map((sc, idx) => `
+        ${idx > 0 ? `<span class="trans-tag">[${sc.transition}]</span>` : ''}
+        <div class="clip-block ${idx === activeIdx ? 'active' : ''}" onclick="activeIdx=${idx};syncActiveVideoSource();renderAll();">
+          <strong>S${sc.num}: ${sc.sceneCast.map(c => c.name).join(', ')}</strong>
+          <span>${sc.duration} • ${sc.beatFx}</span>
+        </div>
+      `).join('');
+
+      drawStageFrame(performance.now());
+    }
+
+    function updateRatio() {
+      document.getElementById('stageWrap').classList.toggle('ratio-9-16', document.getElementById('ratioSelect').value === '9:16');
+    }
+
+    function copyScenePrompt() {
+      if (!scenes.length) return;
+      const s = scenes[activeIdx];
+      const castDesc = s.sceneCast.map(c => `${c.name} (${c.type}, ${c.vibe}, ${c.source})`).join('; ');
+      const prompt = [
+        `Scene ${s.num} (${document.getElementById('ratioSelect').value}, ${s.duration}, mode=${s.mode})`,
+        `Cast: ${castDesc}`,
+        `Action: ${s.text}`,
+        `Transition: ${s.transition}`,
+        `Color: ${s.colorNode}`,
+        `3D/Fusion: ${s.fusionNode}`,
+        `Beat-Sync & Audio: ${s.beatFx} / ${s.fairlightMix}`
+      ].join(' | ');
+      navigator.clipboard?.writeText(prompt);
+      notify('Copied scene render prompt to clipboard.');
+    }
+
+    function copyCloudPayload() {
+      const payload = {
+        targetService: document.getElementById('cloudTarget').value,
+        aspectRatio: document.getElementById('ratioSelect').value,
+        scenes: scenes.map(s => ({
+          scene: s.num,
+          duration: s.duration,
+          mode: s.mode,
+          transition: s.transition,
+          beatFx: s.beatFx,
+          cast: s.sceneCast.map(c => ({ name: c.name, role: c.type, source: c.source })),
+          prompt: s.text,
+          colorNode: s.colorNode,
+          fusion3d: s.fusionNode,
+          audioMix: s.fairlightMix
+        }))
+      };
+      navigator.clipboard?.writeText(JSON.stringify(payload, null, 2));
+      notify('Copied free-tier cloud render JSON payload.');
+    }
+
+    function copyJsonBlueprint() {
+      const payload = {
+        aspectRatio: document.getElementById('ratioSelect').value,
+        cast: cast.map(({ name, type, vibe, source }) => ({ name, type, vibe, source })),
+        scenes: scenes.map(({ num, text, duration, mode, transition, beatFx, colorNode, fusionNode, fairlightMix, sceneCast }) => ({
+          scene: num,
+          action: text,
+          characters: sceneCast.map(c => c.name),
+          duration,
+          mode,
+          transition,
+          beatFx,
+          colorNode,
+          fusionNode,
+          fairlightMix
+        }))
+      };
+      navigator.clipboard?.writeText(JSON.stringify(payload, null, 2));
+      notify('Copied full director blueprint JSON.');
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          ratio: document.getElementById('ratioSelect').value,
+          cloudTarget: document.getElementById('cloudTarget').value,
+          story: document.getElementById('storyInput').value,
+          cast,
+          scenes: scenes.map(({ mediaUrl, mediaType, mediaName, ...rest }) => rest),
+          activeIdx
+        }));
+      } catch (_) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (data.ratio) document.getElementById('ratioSelect').value = data.ratio;
+        if (data.cloudTarget) document.getElementById('cloudTarget').value = data.cloudTarget;
+        if (data.story) document.getElementById('storyInput').value = data.story;
+        if (Array.isArray(data.cast) && data.cast.length) cast = data.cast;
+        if (Array.isArray(data.scenes) && data.scenes.length) {
+          scenes = data.scenes.map(sc => ({ ...sc, mediaUrl: null, mediaType: null, mediaName: null }));
+          activeIdx = Math.min(data.activeIdx || 0, scenes.length - 1);
+          updateRatio();
+          renderCast();
+          renderAll();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    if (!loadState()) parseStory();
+  </script>
+</body>
+</html>
